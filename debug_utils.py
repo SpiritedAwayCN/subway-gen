@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Set, Tuple
 
 from PIL import Image, ImageDraw
 
-from bezier_curve import BezierCurveGenerator, EnvelopeInfo, Facing, Shape
+from bezier_curve import BezierCurveGenerator
+from envelope_types import EnvelopeInfo, Facing, Shape
 from rail_orientation import PixelInfo, RailDirection
 
 CELL_SIZE = 16
@@ -88,21 +89,33 @@ def visualize_envelope_directions(
 
 def visualize_combined_directions(
     generator: BezierCurveGenerator,
-    pixel_infos: List[PixelInfo],
     output_filename: str = "debug_combined_directions.png",
     padding: int = 20,
 ) -> None:
-    """Visualize curve directions and first-envelope directions on a single image."""
-    envelope_infos = _collect_distance1_envelope_infos(generator)
-    if not pixel_infos and not envelope_infos:
-        return
+    """Visualize curve directions and first-envelope directions on a single image.
 
-    all_pixels = set(generator.pixels)
-    for pixels in generator.envelopes.values():
-        all_pixels.update(pixels)
-    for info in pixel_infos:
-        all_pixels.add((info.x, info.y))
+    This implementation reads rails and envelope infos from `generator.curves_list`.
+    """
+    envelope_infos = _collect_distance1_envelope_infos(generator)
+
+    # Collect all pixels from curves_list (rails + envelopes)
+    all_pixels: Set[Tuple[int, int]] = set()
+    rail_pixels_all: Set[Tuple[int, int]] = set()
+    for curve in generator.curves_list:
+        rail_pixels = set(curve.rail.get_pixels())
+        rail_pixels_all.update(rail_pixels)
+        all_pixels.update(rail_pixels)
+
+        all_pixels.update(curve.envelope1_outer.get_pixels())
+        all_pixels.update(curve.envelope1_inner.get_pixels())
+        all_pixels.update(curve.envelope2_outer.get_pixels())
+        all_pixels.update(curve.envelope2_inner.get_pixels())
+
+    # Also include any envelope infos keys (in case some pixels not present above)
     all_pixels.update(envelope_infos.keys())
+
+    if not all_pixels:
+        return
 
     min_x = min(x for x, _ in all_pixels)
     max_x = max(x for x, _ in all_pixels)
@@ -115,7 +128,17 @@ def visualize_combined_directions(
     img = Image.new("RGB", (width, height), BG_COLOR)
     draw = ImageDraw.Draw(img)
 
-    curve_pixels = {(info.x, info.y): info for info in pixel_infos}
+    # Build mapping of rail pixel -> RailDirection
+    curve_pixels: Dict[Tuple[int, int], RailDirection] = {}
+    for curve in generator.curves_list:
+        # rail.pixel_infos may be a mapping Pixel -> RailPixelInfo
+        try:
+            for pixel, info in curve.rail.pixel_infos.items():
+                curve_pixels[pixel] = info.direction
+        except Exception:
+            # Fallback: mark direction as EAST_WEST if not available
+            for pixel in curve.rail.get_pixels():
+                curve_pixels[pixel] = RailDirection.EAST_WEST
 
     for x, y in sorted(all_pixels):
         cell_x = (x - min_x) * CELL_SIZE + padding
@@ -123,7 +146,7 @@ def visualize_combined_directions(
 
         _draw_cell_border(draw, cell_x, cell_y)
 
-        if (x, y) in generator.pixels:
+        if (x, y) in rail_pixels_all:
             draw.rectangle(
                 [cell_x, cell_y, cell_x + CELL_SIZE - 1, cell_y + CELL_SIZE - 1],
                 fill=CURVE_FILL_COLOR,
@@ -141,7 +164,7 @@ def visualize_combined_directions(
             _draw_envelope_cell(draw, cell_x, cell_y, envelope_infos[(x, y)])
 
         if (x, y) in curve_pixels:
-            _draw_arrow(draw, cell_x, cell_y, curve_pixels[(x, y)].direction)
+            _draw_arrow(draw, cell_x, cell_y, curve_pixels[(x, y)])
 
     img.save(output_filename)
 
@@ -168,10 +191,24 @@ def _draw_curve_cell(draw: ImageDraw.ImageDraw, pixel: Tuple[int, int], min_x: i
 
 def _collect_distance1_envelope_infos(generator: BezierCurveGenerator) -> Dict[Tuple[int, int], EnvelopeInfo]:
     collected: Dict[Tuple[int, int], EnvelopeInfo] = {}
-    for layer_key, infos in generator.envelope_infos.items():
+    # Prefer infos stored on Curve objects (new structure)
+    for curve in generator.curves_list:
+        try:
+            for pixel, info in curve.envelope1_outer.envelope_infos.items():
+                collected[pixel] = info
+            for pixel, info in curve.envelope1_inner.envelope_infos.items():
+                collected[pixel] = info
+        except Exception:
+            # Fallback to legacy mapping if present
+            pass
+
+    # Merge legacy structure if present (does not override curve-based infos)
+    for layer_key, infos in getattr(generator, "envelope_infos", {}).items():
         if layer_key[1] == 1:
             for pixel, info in infos.items():
-                collected[pixel] = info
+                if pixel not in collected:
+                    collected[pixel] = info
+
     return collected
 
 

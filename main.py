@@ -32,12 +32,11 @@ def build_example() -> None:
     #     ]
     # )
 
-    generator.add_envelope(1)
-    generator.add_envelope(2)
-    pixel_infos = generator.export_pixel_infos()
+    # generator.add_envelope(1)
+    # generator.add_envelope(2)
     matrix = generator.export_matrix()
     save_matrix_as_png(matrix, "bezier_curve.png", padding=20)
-    visualize_combined_directions(generator, pixel_infos, "debug_combined_directions.png", padding=20)
+    visualize_combined_directions(generator, "debug_combined_directions.png", padding=20)
 
 
 if __name__ == "__main__":

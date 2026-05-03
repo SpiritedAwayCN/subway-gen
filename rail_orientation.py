@@ -24,7 +24,17 @@ class PixelInfo:
     direction: RailDirection
 
 
-def infer_pixel_infos(pixels: Sequence[Pixel]) -> List[PixelInfo]:
+def infer_pixel_infos(pixels: Sequence[Pixel], start_point: Pixel | None = None, end_point: Pixel | None = None) -> List[PixelInfo]:
+    """Infer pixel infos from a sequence of pixels, with optional endpoint alignment.
+    
+    Args:
+        pixels: Sequence of pixels to process.
+        start_point: Expected starting point. If provided with end_point, output is aligned to this.
+        end_point: Expected ending point. If provided with start_point, output is aligned to this.
+    
+    Returns:
+        List of PixelInfo with inferred directions, optionally reversed if endpoints don't match.
+    """
     pixel_set: Set[Pixel] = set(pixels)
     if not pixel_set:
         return []
@@ -34,8 +44,19 @@ def infer_pixel_infos(pixels: Sequence[Pixel]) -> List[PixelInfo]:
 
     for component in _connected_components(pixel_set, adjacency):
         ordered_pixels.extend(_traverse_component(component, adjacency))
+    
+    # print(f"ordered_pixels[0]: {ordered_pixels[0]}, ordered_pixels[-1]: {ordered_pixels[-1]}")
+    # print(f"Provided start_point: {start_point}, end_point: {end_point}")
+    if start_point is not None and end_point is not None:
+        if ordered_pixels[0] == end_point and ordered_pixels[-1] == start_point:
+            # print("Reversing pixel order to align with provided endpoints.")
+            ordered_pixels.reverse()
+        else:
+            pass
+            # print("No reversal needed based on provided endpoints.")
 
-    return _build_pixel_infos(ordered_pixels)
+    pixel_infos = _build_pixel_infos(ordered_pixels)
+    return pixel_infos
 
 
 def _build_pixel_infos(ordered_pixels: Sequence[Pixel]) -> List[PixelInfo]:
