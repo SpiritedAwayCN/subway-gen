@@ -47,7 +47,6 @@ class EnvelopeWalker:
 
         # Determine start point based on rail direction at start
         current = self._get_start_point(start_pixel, distance)
-        print(f"Starting envelope walk at {current} with target end {end_pixel}")
         envelope.append(current)
 
         # Walk towards the end

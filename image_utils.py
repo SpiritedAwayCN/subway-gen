@@ -5,6 +5,8 @@ from typing import Dict, Sequence, Tuple
 
 from PIL import Image
 
+from constants import ENVELOPE_CONFLICT_VALUE, POWERED_RAIL_ENVELOPE_VALUE, POWERED_RAIL_VALUE
+
 
 def save_matrix_as_png(
     matrix: Sequence[Sequence[int]],
@@ -32,6 +34,10 @@ def save_matrix_as_png(
         8: (128, 0, 128),    # Purple for envelope 6
         9: (128, 128, 0),    # Olive for envelope 7
         10: (0, 128, 128),   # Teal for envelope 8
+        11: (128, 128, 128), # Gray for envelope 9
+        POWERED_RAIL_VALUE: (32, 32, 32),
+        POWERED_RAIL_ENVELOPE_VALUE: (255, 160, 64),
+        ENVELOPE_CONFLICT_VALUE: (64, 64, 64) # Dark gray for conflicts
     }
 
     def envelope_color_for_value(value: int) -> Tuple[int, int, int]:
