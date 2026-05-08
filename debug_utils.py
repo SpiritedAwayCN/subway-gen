@@ -349,8 +349,8 @@ def _selected_subcells(info: EnvelopeInfo) -> List[str]:
     }
 
     forward = info.facing.vec
-    left = (-forward[1], forward[0])
-    right = (forward[1], -forward[0])
+    left = (forward[1], -forward[0])
+    right = (-forward[1], forward[0])
 
     def dot(a: Tuple[int, int], b: Tuple[int, int]) -> int:
         return a[0] * b[0] + a[1] * b[1]

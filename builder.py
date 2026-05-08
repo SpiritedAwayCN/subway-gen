@@ -68,15 +68,16 @@ def matrixcell_to_statecell(cell: MatrixCell, layer: int) -> StateCell | None:
                     # 一阶包络线->石砖楼梯
                     assert isinstance(cell.info, EnvelopeInfo), f"Expected EnvelopeInfo for envelope cell, got {type(cell.info)}"
                     facing = cell.info.facing.name.lower()
+                    shape = cell.info.shape.name.lower()
                     
-                    # 左和右在先前的逻辑中恰好弄反了，直接在这里替换
-                    shape = {
-                        "STRAIGHT": "straight",
-                        "INNER_LEFT": "inner_right",
-                        "INNER_RIGHT": "inner_left",
-                        "OUTER_LEFT": "outer_right",
-                        "OUTER_RIGHT": "outer_left"
-                    }[cell.info.shape.name]
+                    # 左和右在先前的逻辑中恰好弄反了，直接在这里替换（已修复）
+                    # shape = {
+                    #     "STRAIGHT": "straight",
+                    #     "INNER_LEFT": "inner_right",
+                    #     "INNER_RIGHT": "inner_left",
+                    #     "OUTER_LEFT": "outer_right",
+                    #     "OUTER_RIGHT": "outer_left"
+                    # }[cell.info.shape.name]
                                         
                     return StateCell(block_id="minecraft:stone_brick_stairs", 
                                      state={
@@ -248,7 +249,7 @@ def _freeze_state(value: object) -> object:
 
 class SubwayRegion(Region):
     def __init__(self, matrix: List[List[int]], generator: "BezierCurveGenerator") -> None:
-        super().__init__(sx=len(matrix[0]), sy=5, sz=len(matrix), name=c.sche_name)
+        super().__init__(sx=len(matrix[0]), sy=5, sz=len(matrix), name='SubwayRegion')
         self.generator = generator
         self.matrix = matrix
         self._palette_dict : Dict[StateCell, int] = {}

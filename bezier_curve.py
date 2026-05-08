@@ -34,6 +34,8 @@ class BezierCurveGenerator:
 
     def __init__(self) -> None:
         self.curves_list: List[Curve] = []
+        self.export_min_x: Optional[int] = None
+        self.export_min_y: Optional[int] = None
 
     def add_curve(
         self,
@@ -128,12 +130,17 @@ class BezierCurveGenerator:
             all_pixels.update(env2_inner)
 
         if not all_pixels:
+            self.export_min_x = None
+            self.export_min_y = None
             return []
 
         min_x = min(x for x, _ in all_pixels)
         max_x = max(x for x, _ in all_pixels)
         min_y = min(y for _, y in all_pixels)
         max_y = max(y for _, y in all_pixels)
+
+        self.export_min_x = min_x
+        self.export_min_y = min_y
 
         width = max_x - min_x + 1
         height = max_y - min_y + 1
@@ -555,8 +562,8 @@ class BezierCurveGenerator:
                     # Determine left/right
                     r = (cx - x, cy - y)
                     fdx, fdy = facing.vec
-                    left_perp = (-fdy, fdx)
-                    right_perp = (fdy, -fdx)
+                    left_perp = (fdy, -fdx)
+                    right_perp = (-fdy, fdx)
                     dot_left = left_perp[0] * r[0] + left_perp[1] * r[1]
                     dot_right = right_perp[0] * r[0] + right_perp[1] * r[1]
                     shape = Shape.OUTER_LEFT if dot_left > dot_right else Shape.OUTER_RIGHT
@@ -600,8 +607,8 @@ class BezierCurveGenerator:
                     # Determine left/right
                     r = (cx - x, cy - y)
                     fdx, fdy = facing.vec
-                    left_perp = (-fdy, fdx)
-                    right_perp = (fdy, -fdx)
+                    left_perp = (fdy, -fdx)
+                    right_perp = (-fdy, fdx)
                     dot_left = left_perp[0] * r[0] + left_perp[1] * r[1]
                     dot_right = right_perp[0] * r[0] + right_perp[1] * r[1]
                     shape = Shape.INNER_LEFT if dot_left > dot_right else Shape.INNER_RIGHT
