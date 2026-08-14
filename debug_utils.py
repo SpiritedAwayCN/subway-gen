@@ -1,7 +1,7 @@
 from __future__ import annotations
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from PIL import Image, ImageDraw
 
@@ -18,6 +18,7 @@ POWERED_RAIL_ARROW_COLOR = (179, 0, 0)
 BG_COLOR = (255, 255, 255)
 CURVE_FILL_COLOR = (235, 235, 235)
 ENVELOPE_FILL_COLOR = (248, 244, 232)
+ENVELOPE_FACING_ARROW_COLOR = (156, 184, 204)
 RED_DOT_COLOR = (220, 0, 0)
 ORANGE_COLOR = (255, 170, 0)
 ORANGE_DARK_COLOR = (205, 120, 0)
@@ -185,7 +186,7 @@ def _draw_envelope_from_matrix(
     cell_y: int,
     pixel: Tuple[int, int],
     value: int,
-    envelope_infos: Dict[Tuple[int, int], EnvelopeInfo | Envelope2FenceInfo],
+    envelope_infos: Mapping[Tuple[int, int], EnvelopeInfo],
     generator: BezierCurveGenerator,
 ) -> None:
     envelope_key = _decode_envelope_value(value)
@@ -335,9 +336,42 @@ def _decode_envelope_value(value: int) -> Optional[Tuple[int, str]]:
 
 
 def _draw_envelope_cell(draw: ImageDraw.ImageDraw, cell_x: int, cell_y: int, info: EnvelopeInfo) -> None:
+    _draw_facing_arrow(draw, cell_x, cell_y, info.facing)
+
     selected_regions = _selected_subcells(info)
     for region in selected_regions:
         _draw_red_dot(draw, cell_x, cell_y, region)
+
+
+def _draw_facing_arrow(draw: ImageDraw.ImageDraw, cell_x: int, cell_y: int, facing: Facing) -> None:
+    center_x = cell_x + CELL_SIZE // 2
+    center_y = cell_y + CELL_SIZE // 2
+    direction_x, direction_y = facing.vec
+    arrow_length = CELL_SIZE // 2 - 2
+    head_length = 3
+    head_half_width = 2
+
+    end_x = center_x + direction_x * arrow_length
+    end_y = center_y + direction_y * arrow_length
+    perpendicular_x = -direction_y
+    perpendicular_y = direction_x
+    head_base_x = end_x - direction_x * head_length
+    head_base_y = end_y - direction_y * head_length
+
+    draw.line(
+        [(center_x, center_y), (end_x, end_y)],
+        fill=ENVELOPE_FACING_ARROW_COLOR,
+        width=ARROW_WIDTH,
+    )
+    draw.line(
+        [
+            (head_base_x + perpendicular_x * head_half_width, head_base_y + perpendicular_y * head_half_width),
+            (end_x, end_y),
+            (head_base_x - perpendicular_x * head_half_width, head_base_y - perpendicular_y * head_half_width),
+        ],
+        fill=ENVELOPE_FACING_ARROW_COLOR,
+        width=ARROW_WIDTH,
+    )
 
 
 def _selected_subcells(info: EnvelopeInfo) -> List[str]:

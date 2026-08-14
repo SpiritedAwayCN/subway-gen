@@ -42,6 +42,7 @@ class Region:
 
     def build_nbt_full(self):
         self._build()
+        assert self._blockstate is not None
 
         root = nbt.TAG_Compound()
         root.name = self.name

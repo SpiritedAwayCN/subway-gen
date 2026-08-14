@@ -11,7 +11,7 @@ class EnvelopeWalker:
     """Generates envelope pixels by walking from start to end, staying close to the rail."""
 
     def __init__(self, rail_pixels: Set[Pixel], rail_pixel_list: List[Pixel], delta: int = 1,
-                 start_pixel: Pixel = None, end_pixel: Pixel = None) -> None:
+                 start_pixel: Optional[Pixel] = None, end_pixel: Optional[Pixel] = None) -> None:
         """
         Initialize the walker.
 

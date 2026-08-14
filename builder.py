@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 from bezier_curve import BezierCurveGenerator
@@ -17,6 +18,20 @@ from container.NBTTagBuilders import BlockStateBuilder, MetadataBuilder
 Pixel = Tuple[int, int]
 MatrixInfo = EnvelopeInfo | Envelope2FenceInfo | RailPixelInfo
 
+class TunnelTemplateType(Enum):
+    ELEVATED = "elevated"
+    GROUND = "ground"
+    UNDERGROUND = "underground"
+    UNDERSEA = "undersea"
+
+chosen_template = TunnelTemplateType.UNDERSEA  # Default template type; can be changed as needed
+
+_layer_indices = {
+    TunnelTemplateType.ELEVATED: [0, 1, 4],  # Ground layer, Rail layer, Overhead layer
+    TunnelTemplateType.GROUND: [0, 1],        # Ground layer, Rail
+    TunnelTemplateType.UNDERGROUND: [0, 1],   # Ground layer, Rail
+    TunnelTemplateType.UNDERSEA: range(6),
+}
 
 @dataclass(frozen=True)
 class MatrixCell:
@@ -49,7 +64,7 @@ class StateCell:
 def _bool_to_str(value: bool) -> str:
     return "true" if value else "false"
 
-def matrixcell_to_statecell(cell: MatrixCell, layer: int) -> StateCell | None:
+def matrixcell_to_statecell_elevated(cell: MatrixCell, layer: int) -> StateCell | None:
     if layer == 0:
         # 地基层：铁轨->平滑玄武岩，一阶包络线->石砖楼梯，二阶包络线->石砖
         # 998 -> 石砖，999 -> 深板岩砖台阶
@@ -69,15 +84,6 @@ def matrixcell_to_statecell(cell: MatrixCell, layer: int) -> StateCell | None:
                     assert isinstance(cell.info, EnvelopeInfo), f"Expected EnvelopeInfo for envelope cell, got {type(cell.info)}"
                     facing = cell.info.facing.name.lower()
                     shape = cell.info.shape.name.lower()
-                    
-                    # 左和右在先前的逻辑中恰好弄反了，直接在这里替换（已修复）
-                    # shape = {
-                    #     "STRAIGHT": "straight",
-                    #     "INNER_LEFT": "inner_right",
-                    #     "INNER_RIGHT": "inner_left",
-                    #     "OUTER_LEFT": "outer_right",
-                    #     "OUTER_RIGHT": "outer_left"
-                    # }[cell.info.shape.name]
                                         
                     return StateCell(block_id="minecraft:stone_brick_stairs", 
                                      state={
@@ -110,7 +116,7 @@ def matrixcell_to_statecell(cell: MatrixCell, layer: int) -> StateCell | None:
         elif 900 >= cell.id >= 2 and cell.id % 4 in (0, 1):
             # 二阶包络线->白桦木栅栏
             assert isinstance(cell.info, Envelope2FenceInfo), f"Expected Envelope2FenceInfo for envelope2 cell, got {type(cell.info)}"
-            state_dict = {"waterlogged": "false"}
+            state_dict: Dict[str, object] = {"waterlogged": "false"}
             
             key_list = ["east", "north", "south", "west"]
             for key in key_list:
@@ -129,6 +135,125 @@ def matrixcell_to_statecell(cell: MatrixCell, layer: int) -> StateCell | None:
                                  "south": _bool_to_str(cell.info.direction in (RailDirection.SOUTH_NORTH, RailDirection.SOUTH_EAST, RailDirection.SOUTH_WEST)),
                                  "west": _bool_to_str(cell.info.direction in (RailDirection.EAST_WEST, RailDirection.NORTH_WEST, RailDirection.SOUTH_WEST))
                              })
+
+def matrixcell_to_statecell_undersea(cell: MatrixCell, layer: int) -> StateCell | None:
+    if layer == 0:
+        # 地基层：铁轨->暗海晶石台阶，一阶包络线->海晶石砖楼梯，二阶包络线->淡蓝色染色玻璃
+        # 998 -> 海晶石砖，999 -> 淡蓝色染色玻璃
+        if cell.id == c.POWERED_RAIL_VALUE or cell.id == 1:
+            return StateCell(block_id="minecraft:dark_prismarine_slab", state={
+                "type": "top",
+                "waterlogged": "false"
+            })
+        if cell.id > 900:
+            if cell.id == c.ENVELOPE_CONFLICT_VALUE:
+                # 999 -> 淡蓝色染色玻璃
+                return StateCell(block_id="minecraft:light_blue_stained_glass", state={})
+            if cell.id == c.POWERED_RAIL_ENVELOPE_VALUE:
+                # 998 -> 海晶石砖
+                return StateCell(block_id="minecraft:prismarine_bricks", state={})
+        else:
+            if cell.id >= 2:
+                if cell.id % 4 in (2, 3):
+                    # 一阶包络线->海晶石砖楼梯
+                    assert isinstance(cell.info, EnvelopeInfo), f"Expected EnvelopeInfo for envelope cell, got {type(cell.info)}"
+                    facing = cell.info.facing.name.lower()
+                    shape = cell.info.shape.name.lower()
+                                        
+                    return StateCell(block_id="minecraft:prismarine_brick_stairs", 
+                                        state={
+                                        "facing": facing, 
+                                        "half": "bottom", 
+                                        "shape": shape, 
+                                        "waterlogged": "false"
+                                        })
+                else:
+                    # 二阶包络线->淡蓝色染色玻璃
+                    return StateCell(block_id="minecraft:light_blue_stained_glass", state={})
+    elif layer == 1:
+        # 铁轨层：-1->动力铁轨，1->普通铁轨，二阶包络线->玻璃
+        if cell.id == c.POWERED_RAIL_VALUE or cell.id == 1:
+            assert isinstance(cell.info, RailPixelInfo), f"Expected RailPixelInfo for rail cell, got {type(cell.info)}"
+            if cell.id == c.POWERED_RAIL_VALUE:
+                assert cell.info.direction in (RailDirection.SOUTH_NORTH, RailDirection.EAST_WEST), f"Powered rail should only be straight, got direction {cell.info.direction}"
+                return StateCell(block_id="minecraft:powered_rail", 
+                                    state={
+                                        "shape": cell.info.direction.name.lower(),
+                                        "powered": "false",
+                                        "waterlogged": "false"
+                                })
+            else:
+                return StateCell(block_id="minecraft:rail", 
+                                    state={
+                                        "shape": cell.info.direction.name.lower(),
+                                        "waterlogged": "false"
+                                })
+        elif 900 >= cell.id >= 2 and cell.id % 4 in (0, 1):
+            # 二阶包络线->玻璃
+            return StateCell(block_id="minecraft:glass", state={})
+    elif layer == 2:
+        # 二阶包络线->淡蓝色玻璃板
+        if 900 >= cell.id >= 2 and cell.id % 4 in (0, 1):
+            assert isinstance(cell.info, Envelope2FenceInfo), f"Expected Envelope2FenceInfo for envelope2 cell, got {type(cell.info)}"
+            state_dict: Dict[str, object] = {"waterlogged": "false"}
+            
+            key_list = ["east", "north", "south", "west"]
+            for key in key_list:
+                state_dict[key] = _bool_to_str(getattr(cell.info, key.upper()))
+            
+            return StateCell(block_id="minecraft:light_blue_stained_glass_pane", state=state_dict)
+    elif layer == 3:
+        # 二阶包络线->玻璃
+        if 900 >= cell.id >= 2 and cell.id % 4 in (0, 1):
+            return StateCell(block_id="minecraft:glass", state={})
+    elif layer == 4:
+        # 接触网层：-1/1 -> 铁栏杆, 二阶包络线->淡蓝色染色玻璃, 999->暗海晶石台阶
+        if cell.id == c.POWERED_RAIL_VALUE or cell.id == 1:
+            assert isinstance(cell.info, RailPixelInfo), f"Expected RailPixelInfo for rail cell, got {type(cell.info)}"
+            return StateCell(block_id="minecraft:iron_bars", 
+                                state={
+                                    "waterlogged": "false",
+                                    "east": _bool_to_str(cell.info.direction in (RailDirection.EAST_WEST, RailDirection.NORTH_EAST, RailDirection.SOUTH_EAST)),
+                                    "north": _bool_to_str(cell.info.direction in (RailDirection.SOUTH_NORTH, RailDirection.NORTH_EAST, RailDirection.NORTH_WEST)),
+                                    "south": _bool_to_str(cell.info.direction in (RailDirection.SOUTH_NORTH, RailDirection.SOUTH_EAST, RailDirection.SOUTH_WEST)),
+                                    "west": _bool_to_str(cell.info.direction in (RailDirection.EAST_WEST, RailDirection.NORTH_WEST, RailDirection.SOUTH_WEST))
+                                })
+        elif cell.id == c.ENVELOPE_CONFLICT_VALUE:
+            return StateCell(block_id="minecraft:dark_prismarine_slab", state={
+                "type": "top",
+                "waterlogged": "false"
+            })
+        elif 900 >= cell.id >= 2 and cell.id % 4 in (0, 1):
+            return StateCell(block_id="minecraft:light_blue_stained_glass", state={})
+    elif layer == 5:
+        # 天花板层：-1/1 -> 淡蓝色染色玻璃, 一阶包络线/998->玻璃
+        # 二阶包络线->淡蓝色染色玻璃, 999->暗海晶石台阶（下半砖）
+        if cell.id == c.POWERED_RAIL_VALUE or cell.id == 1:
+            return StateCell(block_id="minecraft:light_blue_stained_glass", state={})
+        elif cell.id == c.ENVELOPE_CONFLICT_VALUE:
+            return StateCell(block_id="minecraft:dark_prismarine_slab", state={
+                "type": "bottom",
+                "waterlogged": "false"
+            })
+        elif cell.id == c.POWERED_RAIL_ENVELOPE_VALUE:
+            return StateCell(block_id="minecraft:light_blue_stained_glass", state={})
+        elif 900 >= cell.id >= 2:
+            if cell.id % 4 in (2, 3):
+                return StateCell(block_id="minecraft:light_blue_stained_glass", state={})
+            else:
+                return StateCell(block_id="minecraft:glass", state={})
+
+def matrixcell_to_statecell(cell: MatrixCell, layer: int) -> StateCell | None:
+    if chosen_template == TunnelTemplateType.ELEVATED:
+        return matrixcell_to_statecell_elevated(cell, layer)
+    # elif chosen_template == TunnelTemplateType.GROUND:
+    #     return matrixcell_to_statecell_ground(cell, layer)
+    # elif chosen_template == TunnelTemplateType.UNDERGROUND:
+    #     return matrixcell_to_statecell_underground(cell, layer)
+    elif chosen_template == TunnelTemplateType.UNDERSEA:
+        return matrixcell_to_statecell_undersea(cell, layer)
+    else:
+        raise ValueError(f"Unsupported tunnel template type: {chosen_template}")
 
 class MatrixBuilder:
     """Preprocess matrix cells into hashable objects with attached curve metadata."""
@@ -265,7 +390,7 @@ class SubwayRegion(Region):
         self._blockstatepalette.append(air_cell.to_nbt())
         for row in self.matrix_cells:
             for cell in row:
-                for layer in (0, 1, 4):  # Process layers in order of priority
+                for layer in _layer_indices[chosen_template]:  # Process layers in order of priority
                     state_cell = matrixcell_to_statecell(cell, layer=layer)
                     if state_cell and state_cell not in self._palette_dict:
                         self._palette_dict[state_cell] = counter
@@ -279,9 +404,10 @@ class SubwayRegion(Region):
         self.lazy_init_blockstate(blockstatebit=max(1, blockstatebit))  # Initialize block state array with appropriate bit length
     
     def _generate_block_array(self) -> None:
+        assert self._blockstate is not None
         for row_index, row in enumerate(self.matrix_cells):
             for col_index, cell in enumerate(row):
-                for layer in (0, 1, 4):  # Process layers in order of priority
+                for layer in _layer_indices[chosen_template]:  # Process layers in order of priority
                     state_cell = matrixcell_to_statecell(cell, layer=layer)
                     if state_cell:
                         block_id = self._palette_dict[state_cell]  # Default to air if not found

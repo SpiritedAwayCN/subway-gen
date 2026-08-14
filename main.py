@@ -35,21 +35,23 @@ def build_example() -> None:
     
     generator.add_curve(
         [   
-            {"anchor": (-2268, 281), "control_out": (-2318, 281)},
-            {"anchor": (-2318, 231), "control_in": (-2318, 231)},
+            {"anchor": (-2318, -1720)},
+            {"anchor": (-2318, -1724), "control_out": (-2318, -1759)},
+            {"anchor": (-2358, -1764), "control_in": (-2323, -1764)},
+            {"anchor": (-2362, -1764)},
         ],
-        delta=-1,
+        delta=1,
         offset=3,
     )
     
     generator.add_curve(
         [   
-            {"anchor": (-2268, 285)},
-            {"anchor": (-2272, 285), "control_out": (-2322, 285)},
-            {"anchor": (-2322, 235), "control_in": (-2322, 235)},
-            {"anchor": (-2322, 231)},
+            # {"anchor": (-2268, 285)},
+            {"anchor": (-2322, -1720), "control_out": (-2322, -1755)},
+            {"anchor": (-2362, -1760), "control_in": (-2327, -1760)},
+            # {"anchor": (-2322, 231)},
         ],
-        delta=1,
+        delta=-1,
         offset=3,
     )
     
@@ -67,16 +69,16 @@ def build_example() -> None:
     # generator.add_envelope(1)
     # generator.add_envelope(2)
     matrix = generator.export_matrix()
-    save_matrix_as_png(matrix, "bezier_curve.png", padding=20)
+    # save_matrix_as_png(matrix, "bezier_curve.png", padding=20)
     visualize_combined_directions(generator, matrix, "debug_combined_directions.png", padding=20)
     
     # user confirm
-    print("Please check bezier_curve.png and debug_combined_directions.png to confirm the curve looks correct. If not, please adjust the control points and try again.")
+    print("Please check debug_combined_directions.png to confirm the curve looks correct. If not, please adjust the control points and try again.")
     print(f"export_matrix crop offsets (推荐原点): x={generator.export_min_x}, z={generator.export_min_y}")
     input("Press Enter to continue...")
     
     file_name = c.sche_name + '.litematic'
-    print("Generated bezier_curve.png and debug_combined_directions.png, now building schematic...")
+    print("Generated debug_combined_directions.png, now building schematic...")
     build_schematic(file_name, matrix, generator)
     print("Generated " + file_name)
 

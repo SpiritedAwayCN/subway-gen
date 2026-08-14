@@ -50,6 +50,7 @@ class BezierCurveGenerator:
             points: Sequence of anchor/control point dicts.
             delta: +1 for outer envelope orientation, -1 for inner (when generating both).
             points_per_segment: Sampling density for Bézier evaluation.
+            offset: Offset to apply to the curve length for powered rail placement.
         """
         curve = [self._normalize_point(point) for point in points]
         if len(curve) < 2:
@@ -429,8 +430,8 @@ class BezierCurveGenerator:
         self,
         rail_pixels_set: Set[Pixel],
         delta: int,
-        start_point: Pixel | None = None,
-        end_point: Pixel | None = None,
+        start_point: Point | None = None,
+        end_point: Point | None = None,
         offset: float = 0.0,
     ) -> Curve:
         """Generate a Curve object with Rail and Envelopes using the new walking algorithm."""
@@ -628,9 +629,9 @@ class BezierCurveGenerator:
                     previous_facing = info.facing
 
     def _normalize_point(self, point: Dict[str, Point]) -> CurvePoint:
-        anchor = tuple(point["anchor"])
-        control_in = tuple(point.get("control_in", anchor))
-        control_out = tuple(point.get("control_out", anchor))
+        anchor = point["anchor"]
+        control_in = point.get("control_in", anchor)
+        control_out = point.get("control_out", anchor)
         return CurvePoint(anchor=anchor, control_in=control_in, control_out=control_out)
 
     def _cubic_bezier(

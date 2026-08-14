@@ -6,6 +6,7 @@ import warnings
 from typing import Dict, Iterable, List, Sequence, Set, Tuple
 
 Pixel = Tuple[int, int]
+Point = Tuple[float, float]
 
 
 class RailDirection(IntEnum):
@@ -24,7 +25,11 @@ class PixelInfo:
     direction: RailDirection
 
 
-def infer_pixel_infos(pixels: Sequence[Pixel], start_point: Pixel | None = None, end_point: Pixel | None = None) -> List[PixelInfo]:
+def infer_pixel_infos(
+    pixels: Iterable[Pixel],
+    start_point: Point | None = None,
+    end_point: Point | None = None,
+) -> List[PixelInfo]:
     """Infer pixel infos from a sequence of pixels, with optional endpoint alignment.
     
     Args:
