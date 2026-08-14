@@ -30,7 +30,7 @@ _layer_indices = {
     TunnelTemplateType.ELEVATED: [0, 1, 4],  # Ground layer, Rail layer, Overhead layer
     TunnelTemplateType.GROUND: [0, 1],        # Ground layer, Rail
     TunnelTemplateType.UNDERGROUND: [0, 1],   # Ground layer, Rail
-    TunnelTemplateType.UNDERSEA: range(6),
+    TunnelTemplateType.UNDERSEA: [i for i in range(6)],
 }
 
 @dataclass(frozen=True)
@@ -374,7 +374,10 @@ def _freeze_state(value: object) -> object:
 
 class SubwayRegion(Region):
     def __init__(self, matrix: List[List[int]], generator: "BezierCurveGenerator") -> None:
-        super().__init__(sx=len(matrix[0]), sy=5, sz=len(matrix), name='SubwayRegion')
+        super().__init__(sx=len(matrix[0]), 
+                         sy=max(_layer_indices[chosen_template])+1, 
+                         sz=len(matrix), 
+                         name='SubwayRegion')
         self.generator = generator
         self.matrix = matrix
         self._palette_dict : Dict[StateCell, int] = {}
@@ -423,7 +426,7 @@ def build_schematic(filename: str, matrix: List[List[int]], generator: "BezierCu
     
     nbtfile.tags.append(MetadataBuilder().build(
         ex=len(matrix[0]),
-        ey=5,
+        ey=max(_layer_indices[chosen_template]) + 1,
         ez=len(matrix),
     ).get_nbt_tag())
     
