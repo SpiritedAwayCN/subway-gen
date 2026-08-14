@@ -512,8 +512,16 @@ class BezierCurveGenerator:
                     return f
             return None
 
+        def choose_facing(options: Sequence[Facing], previous_facing: Optional[Facing]) -> Facing:
+            if not options:
+                return Facing.EAST
+            if len(options) > 1 and previous_facing is not None:
+                return next((option for option in options if option != previous_facing), options[0])
+            return options[0]
+
         neigh4 = [(1, 0), (-1, 0), (0, 1), (0, -1)]
         neigh8 = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+        previous_facing: Optional[Facing] = None
 
         # Process each pixel and compute facing/shape
         for pixel in envelope_pixels_list:
@@ -530,6 +538,7 @@ class BezierCurveGenerator:
                     facing = Facing.EAST
                 info = EnvelopeInfo(facing=facing, shape=Shape.STRAIGHT)
                 envelope.set_envelope_info(pixel, info)
+                previous_facing = info.facing
 
             elif len(curve_neighbors4) == 0:
                 # OUTER_LEFT/RIGHT case
@@ -557,7 +566,7 @@ class BezierCurveGenerator:
                     if cy == y - 1:
                         options.append(Facing.NORTH)
 
-                    facing = options[0] if options else Facing.EAST
+                    facing = choose_facing(options, previous_facing)
                     
                     # Determine left/right
                     r = (cx - x, cy - y)
@@ -570,6 +579,7 @@ class BezierCurveGenerator:
 
                 info = EnvelopeInfo(facing=facing, shape=shape)
                 envelope.set_envelope_info(pixel, info)
+                previous_facing = info.facing
 
             else:
                 # 2 case: INNER_LEFT/RIGHT
@@ -602,7 +612,7 @@ class BezierCurveGenerator:
                     if cy == y - 1:
                         options.append(Facing.NORTH)
 
-                    facing = options[0] if options else Facing.EAST
+                    facing = choose_facing(options, previous_facing)
                     
                     # Determine left/right
                     r = (cx - x, cy - y)
@@ -615,6 +625,7 @@ class BezierCurveGenerator:
 
                     info = EnvelopeInfo(facing=facing, shape=shape)
                     envelope.set_envelope_info(pixel, info)
+                    previous_facing = info.facing
 
     def _normalize_point(self, point: Dict[str, Point]) -> CurvePoint:
         anchor = tuple(point["anchor"])
